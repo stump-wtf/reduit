@@ -29,9 +29,15 @@ in front of your mail.
 ### Homebrew (preferred)
 
 ```sh
-brew tap stump-wtf/tap
-brew install reduit
+brew install stump-wtf/tap/reduit
 ```
+
+The fully qualified name is a one-liner and the only form that works out of the
+box: since [Homebrew 6.0.0](https://brew.sh/2026/06/11/homebrew-6.0.0/)
+non-official taps require explicit trust, and a fully qualified name trusts just
+that one formula rather than the tap and everything it may ever contain.
+(`brew tap stump-wtf/tap` + `brew install reduit` now fails, because the short
+name needs the tap loaded and the tap is untrusted.)
 
 The formula builds from source, so the binary is compiled locally and never
 picks up macOS's `com.apple.quarantine` attribute — no Gatekeeper prompt.
