@@ -29,9 +29,13 @@ in front of your mail.
 ### Homebrew (preferred)
 
 ```sh
-brew tap stump-wtf/tap
-brew install reduit
+brew install stump-wtf/tap/reduit
 ```
+
+Install by the fully qualified name: since Homebrew 6.0.0, non-official taps
+require explicit trust, so `brew tap stump-wtf/tap` followed by a short
+`brew install reduit` is refused. The qualified name trusts only this one
+formula and is a single command.
 
 The formula builds from source, so the binary is compiled locally and never
 picks up macOS's `com.apple.quarantine` attribute — no Gatekeeper prompt.
