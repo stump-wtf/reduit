@@ -15,6 +15,8 @@ github.com/ProtonMail/go-crypto v1.4.1 h1:9RfcZHqEQUvP8RzecWEUafnZVtEvrBVL9BiF67
 github.com/ProtonMail/go-crypto v1.4.1/go.mod h1:e1OaTyu5SYVrO9gKOEhTc+5UcXtTUa+P3uLudwcgPqo=
 github.com/ProtonMail/go-mime v0.0.0-20230322103455-7d82a3887f2f h1:tCbYj7/299ekTTXpdwKYF8eBlsYsDVoggDAuAjoK66k=
 github.com/ProtonMail/go-mime v0.0.0-20230322103455-7d82a3887f2f/go.mod h1:gcr0kNtGBqin9zDW9GOHcVntrwnjrK+qdJ06mWYBybw=
+github.com/ProtonMail/go-proton-api v0.0.0-20260916131751-882710fb04bb h1:2GeqwLPO66jBgbvmuHX0nxB9G1unU60//C8pPa5cHzo=
+github.com/ProtonMail/go-proton-api v0.0.0-20260916131751-882710fb04bb/go.mod h1:PnGuQ07bpSK/uXlnXM08Z3An0Itp2BAm/qK67+FMmSA=
 github.com/ProtonMail/go-proton-api v0.4.1-0.20260424150947-6bf7f5a61eb8 h1:qw0xuEKLE+Vy634dhGI1ILljPWgo2yCPs1X61RSsiO8=
 github.com/ProtonMail/go-proton-api v0.4.1-0.20260424150947-6bf7f5a61eb8/go.mod h1:ZqLGUp5vHujlBkdf55+7ITgbaw2+MNuBxtmQvEqIcwE=
 github.com/ProtonMail/go-proton-api v0.4.1-0.20260814105758-19be6f972419 h1:5+VUF5eHcWbsoGNhSHBKT6PD3wLJ0iPGqFCk8IX4IwM=
