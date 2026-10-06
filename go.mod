@@ -12,7 +12,7 @@ go 1.26.1
 toolchain go1.27.1
 
 require (
-	github.com/ProtonMail/gluon v0.0.0-20260910132611-39e5c6ac84fe
+	github.com/ProtonMail/gluon v0.0.0-20261005123138-0b769005106e
 	github.com/ProtonMail/go-proton-api v0.0.0-20260916131751-882710fb04bb
 	github.com/ProtonMail/gopenpgp/v2 v2.11.1
 	github.com/charmbracelet/bubbles v1.0.0
