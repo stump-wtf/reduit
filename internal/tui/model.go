@@ -23,8 +23,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/key"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
@@ -237,9 +237,9 @@ func (m Model) openSection(id sectionID) (tea.Model, tea.Cmd) {
 
 // View composes the persistent status line, the body, and the help footer into
 // a full-screen frame sized to the terminal.
-func (m Model) View() string {
+func (m Model) View() tea.View {
 	if !m.ready {
-		return "\n  starting reduit tui…\n"
+		return tea.NewView("\n  starting reduit tui…\n")
 	}
 
 	status := m.statusBar()
@@ -257,7 +257,7 @@ func (m Model) View() string {
 	case m.showHelp:
 		body = m.helpOverlay()
 	case m.inSection && m.section != nil:
-		body = lipgloss.NewStyle().Padding(1, 2).Render(m.section.View())
+		body = lipgloss.NewStyle().Padding(1, 2).Render(m.section.View().Content)
 	default:
 		body = m.menuBody()
 	}
@@ -268,7 +268,7 @@ func (m Model) View() string {
 		MaxHeight(bodyHeight).
 		Render(body)
 
-	return lipgloss.JoinVertical(lipgloss.Left, status, body, footer)
+	return tea.NewView(lipgloss.JoinVertical(lipgloss.Left, status, body, footer))
 }
 
 // statusBar renders the persistent top line: the wordmark, the current context,

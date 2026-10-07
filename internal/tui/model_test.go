@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	tuistore "github.com/joestump/reduit/internal/tui/store"
 )
@@ -82,20 +82,20 @@ func (m Model) Update2(msg tea.Msg) Model {
 	return updated.(Model)
 }
 
-func keyPress(s string) tea.KeyMsg {
+func keyPress(s string) tea.KeyPressMsg {
 	switch s {
 	case "enter":
-		return tea.KeyMsg{Type: tea.KeyEnter}
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter})
 	case "esc":
-		return tea.KeyMsg{Type: tea.KeyEsc}
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc})
 	default:
-		return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+		return tea.KeyPressMsg(tea.Key{Code: []rune(s)[0], Text: s})
 	}
 }
 
 func TestModel_NotReadyRendersStartupLine(t *testing.T) {
 	m := NewModel(context.Background(), fakeReader{})
-	if got := m.View(); !strings.Contains(got, "starting reduit tui") {
+	if got := m.View().Content; !strings.Contains(got, "starting reduit tui") {
 		t.Errorf("pre-size View() = %q, want startup line", got)
 	}
 }
@@ -106,7 +106,7 @@ func TestModel_HomeRendersSectionsAndFooter(t *testing.T) {
 		mailboxes: []tuistore.Mailbox{mailbox("joe@proton.me")},
 		schema:    3,
 	})
-	out := m.View()
+	out := m.View().Content
 	for _, want := range []string{"Search", "Attachments", "Contact Facts", "Metadata", "Stats"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("home view missing section %q", want)
@@ -143,7 +143,7 @@ func TestModel_StatusBarStaysOneLineOnNarrowTerminal(t *testing.T) {
 			t.Errorf("width=%d: status bar wrapped to multiple lines:\n%q", w, bar)
 		}
 		// The whole frame must also keep the footer as the last line.
-		frame := m.View()
+		frame := m.View().Content
 		lines := strings.Split(frame, "\n")
 		if len(lines) != 24 {
 			t.Errorf("width=%d: frame has %d lines, want 24 (status wrap likely)", w, len(lines))
@@ -153,7 +153,7 @@ func TestModel_StatusBarStaysOneLineOnNarrowTerminal(t *testing.T) {
 
 func TestModel_ColdCacheShowsEmptyState(t *testing.T) {
 	m := sized(fakeReader{}) // zero mailboxes, zero messages
-	out := m.View()
+	out := m.View().Content
 	if !strings.Contains(out, "no mailboxes yet") {
 		t.Errorf("cold cache should render an empty state, got:\n%s", out)
 	}
@@ -161,7 +161,7 @@ func TestModel_ColdCacheShowsEmptyState(t *testing.T) {
 
 func TestModel_FacadeErrorDoesNotCrash(t *testing.T) {
 	m := sized(fakeReader{statsErr: errors.New("db locked")})
-	out := m.View()
+	out := m.View().Content
 	// Degrades to a note, never errors or panics.
 	if !strings.Contains(out, "cache could not be read") {
 		t.Errorf("facade error should degrade gracefully, got:\n%s", out)
@@ -184,7 +184,7 @@ func TestModel_NavigateDownAndOpenSection(t *testing.T) {
 		t.Fatalf("after enter: inSection=%v section=%v, want the contact facts view", m.inSection, m.section)
 	}
 	// The status bar reflects the open section's context.
-	if !strings.Contains(m.View(), "contact facts") {
+	if !strings.Contains(m.View().Content, "contact facts") {
 		t.Error("status bar should show the contact facts context")
 	}
 	// q returns to the menu (the view emits exitSection, which the root applies).
@@ -251,7 +251,7 @@ func TestModel_HelpToggles(t *testing.T) {
 	if !m.showHelp {
 		t.Fatal("? should open help")
 	}
-	if !strings.Contains(m.View(), "keys") {
+	if !strings.Contains(m.View().Content, "keys") {
 		t.Error("help overlay should render the keys panel")
 	}
 	// Any key closes the modal overlay.
@@ -275,7 +275,7 @@ func TestModel_QuitFromMenu(t *testing.T) {
 func TestModel_CtrlCAlwaysQuits(t *testing.T) {
 	m := sized(fakeReader{})
 	m = m.Update2(keyPress("/")) // enter a section first
-	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	_, cmd := m.Update(tea.KeyPressMsg(tea.Key{Code: 'c', Mod: tea.ModCtrl}))
 	if cmd == nil {
 		t.Error("ctrl+c should quit from anywhere")
 	}

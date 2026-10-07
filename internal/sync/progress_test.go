@@ -21,9 +21,12 @@ import (
 // import blocks (not raw text) so a mention in a comment does not trip it.
 func TestEngine_NoTUIImports(t *testing.T) {
 	forbidden := []string{
-		"charmbracelet/bubbletea",
-		"charmbracelet/bubbles",
-		"charmbracelet/lipgloss",
+		"charm.land/bubbletea",
+		"charm.land/bubbletea/v2",
+		"charm.land/bubbles",
+		"charm.land/bubbles/v2",
+		"charm.land/lipgloss",
+		"charm.land/lipgloss/v2",
 		"muesli/termenv",
 	}
 	entries, err := os.ReadDir(".")

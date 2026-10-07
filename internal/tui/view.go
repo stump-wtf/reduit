@@ -4,8 +4,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/key"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/key"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/joestump/reduit/internal/tui/sanitize"
 	"github.com/joestump/reduit/internal/tui/styles"
@@ -22,7 +22,7 @@ import (
 type sectionView interface {
 	Init() tea.Cmd
 	Update(msg tea.Msg) (sectionView, tea.Cmd)
-	View() string
+	View() tea.View
 	SetSize(width, height int)
 	Title() string
 	Hints() []key.Binding

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/joestump/reduit/internal/tui/sanitize"
 	tuistore "github.com/joestump/reduit/internal/tui/store"
@@ -129,15 +129,15 @@ func (v *metadataView) SetSize(w, h int)     { v.w, v.h = w, h }
 func (v *metadataView) Title() string        { return "metadata" }
 func (v *metadataView) Hints() []key.Binding { return []key.Binding{viewFooterBack(v.g)} }
 
-func (v *metadataView) View() string {
+func (v *metadataView) View() tea.View {
 	if !v.loaded {
-		return v.st.Faint.Render("reading the cache…")
+		return tea.NewView(v.st.Faint.Render("reading the cache…"))
 	}
 	if v.err != nil {
-		return v.st.Empty.Render("the cache could not be read.")
+		return tea.NewView(v.st.Empty.Render("the cache could not be read."))
 	}
 	if len(v.rows) == 0 {
-		return v.st.Empty.Render("no mailboxes yet — run `reduit auth add` to connect one.")
+		return tea.NewView(v.st.Empty.Render("no mailboxes yet — run `reduit auth add` to connect one."))
 	}
 	var b strings.Builder
 	b.WriteString(v.st.Title.Render("mailbox coverage"))
@@ -156,7 +156,7 @@ func (v *metadataView) View() string {
 			m.Messages, cov, relTime(m.LastSyncAt, now))))
 		b.WriteString("\n")
 	}
-	return b.String()
+	return tea.NewView(b.String())
 }
 
 // ---- stats (aggregate coverage + cache size) -----------------------------
@@ -229,12 +229,12 @@ func (v *statsView) SetSize(w, h int)     { v.w, v.h = w, h }
 func (v *statsView) Title() string        { return "stats" }
 func (v *statsView) Hints() []key.Binding { return []key.Binding{viewFooterBack(v.g)} }
 
-func (v *statsView) View() string {
+func (v *statsView) View() tea.View {
 	if !v.loaded {
-		return v.st.Faint.Render("reading the cache…")
+		return tea.NewView(v.st.Faint.Render("reading the cache…"))
 	}
 	if v.err != nil {
-		return v.st.Empty.Render("the cache could not be read.")
+		return tea.NewView(v.st.Empty.Render("the cache could not be read."))
 	}
 	s := v.stats
 	cov := "—"
@@ -260,7 +260,7 @@ func (v *statsView) View() string {
 	b.WriteString("\n\n")
 	if len(v.runs) == 0 {
 		b.WriteString(v.st.Empty.Render("no mailboxes to sync yet."))
-		return b.String()
+		return tea.NewView(b.String())
 	}
 	now := time.Now()
 	for _, sr := range v.runs {
@@ -279,7 +279,7 @@ func (v *statsView) View() string {
 		}
 		b.WriteString("\n")
 	}
-	return b.String()
+	return tea.NewView(b.String())
 }
 
 // ---- attachments (index → extracted-text pager) --------------------------
@@ -322,8 +322,8 @@ func (v *attachmentsView) Init() tea.Cmd {
 func (v *attachmentsView) SetSize(w, h int) {
 	v.w, v.h = w, h
 	v.list.SetHeight(h - 2)
-	v.vp.Width = w
-	v.vp.Height = floorOne(h - 1)
+	v.vp.SetWidth(w)
+	v.vp.SetHeight(floorOne(h - 1))
 }
 
 func (v *attachmentsView) Title() string { return "attachments" }
@@ -444,24 +444,24 @@ func (v *attachmentsView) renderText(msg attachmentTextMsg) string {
 	return b.String()
 }
 
-func (v *attachmentsView) View() string {
+func (v *attachmentsView) View() tea.View {
 	if !v.loaded {
-		return v.st.Faint.Render("reading attachments…")
+		return tea.NewView(v.st.Faint.Render("reading attachments…"))
 	}
 	if v.err != nil {
-		return v.st.Empty.Render("attachments could not be read.")
+		return tea.NewView(v.st.Empty.Render("attachments could not be read."))
 	}
 	if v.detail {
-		return v.vp.View()
+		return tea.NewView(v.vp.View())
 	}
 	if len(v.rows) == 0 {
-		return v.st.Empty.Render("no attachments cached yet — run `reduit sync`, then `reduit embed`\nto extract attachment text.")
+		return tea.NewView(v.st.Empty.Render("no attachments cached yet — run `reduit sync`, then `reduit embed`\nto extract attachment text."))
 	}
 	var b strings.Builder
 	b.WriteString(v.st.Dim.Render(fmt.Sprintf("  %-28s %-22s %9s  %s", "file", "type", "size", "message")))
 	b.WriteString("\n")
 	b.WriteString(v.list.View())
-	return b.String()
+	return tea.NewView(b.String())
 }
 
 // ---- contact facts (contacts index → facts pager) ------------------------
@@ -503,8 +503,8 @@ func (v *factsView) Init() tea.Cmd {
 func (v *factsView) SetSize(w, h int) {
 	v.w, v.h = w, h
 	v.list.SetHeight(h - 2)
-	v.vp.Width = w
-	v.vp.Height = floorOne(h - 1)
+	v.vp.SetWidth(w)
+	v.vp.SetHeight(floorOne(h - 1))
 }
 
 func (v *factsView) Title() string { return "contact facts" }
@@ -630,24 +630,24 @@ func (v *factsView) renderFacts(msg factsLoadedMsg) string {
 	return b.String()
 }
 
-func (v *factsView) View() string {
+func (v *factsView) View() tea.View {
 	if !v.loaded {
-		return v.st.Faint.Render("reading contacts…")
+		return tea.NewView(v.st.Faint.Render("reading contacts…"))
 	}
 	if v.err != nil {
-		return v.st.Empty.Render("contacts could not be read.")
+		return tea.NewView(v.st.Empty.Render("contacts could not be read."))
 	}
 	if v.detail {
-		return v.vp.View()
+		return tea.NewView(v.vp.View())
 	}
 	if len(v.contacts) == 0 {
-		return v.st.Empty.Render("no contacts yet — sync a mailbox, then run `reduit facts`\nto extract per-contact facts.")
+		return tea.NewView(v.st.Empty.Render("no contacts yet — sync a mailbox, then run `reduit facts`\nto extract per-contact facts."))
 	}
 	var b strings.Builder
 	b.WriteString(v.st.Dim.Render(fmt.Sprintf("  %-28s %-30s %s", "contact", "address", "facts")))
 	b.WriteString("\n")
 	b.WriteString(v.list.View())
-	return b.String()
+	return tea.NewView(b.String())
 }
 
 // truncCol truncates s to at most n display columns with an ellipsis.

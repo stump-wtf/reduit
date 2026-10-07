@@ -6,14 +6,14 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	tuistore "github.com/joestump/reduit/internal/tui/store"
 )
 
 func typeStr(v sectionView, s string) sectionView {
 	for _, r := range s {
-		v, _ = v.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		v, _ = v.Update(tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)}))
 	}
 	return v
 }
@@ -34,8 +34,8 @@ func TestSearchView_PromptToResultsToPager(t *testing.T) {
 	v.Init()
 
 	// Prompt mode shows the input.
-	if !strings.Contains(v.View(), "search") {
-		t.Fatalf("prompt view missing:\n%s", v.View())
+	if !strings.Contains(v.View().Content, "search") {
+		t.Fatalf("prompt view missing:\n%s", v.View().Content)
 	}
 	// Type a query and submit.
 	v = typeStr(v, "receipt")
@@ -45,7 +45,7 @@ func TestSearchView_PromptToResultsToPager(t *testing.T) {
 		t.Fatal("enter should dispatch a search command")
 	}
 	v = send(v, cmd()) // deliver searchDoneMsg
-	out := v.View()
+	out := v.View().Content
 	if !strings.Contains(out, "Your receipt #4432") || !strings.Contains(out, "1 result") {
 		t.Fatalf("results view missing hit:\n%s", out)
 	}
@@ -56,8 +56,8 @@ func TestSearchView_PromptToResultsToPager(t *testing.T) {
 		t.Fatal("enter on a result should load the message")
 	}
 	v = send(v, cmd())
-	if !strings.Contains(v.View(), "Total $42.00") {
-		t.Errorf("pager missing message body:\n%s", v.View())
+	if !strings.Contains(v.View().Content, "Total $42.00") {
+		t.Errorf("pager missing message body:\n%s", v.View().Content)
 	}
 	// q returns to results, not out of the section.
 	got, cmd = v.Update(kp("q"))
@@ -65,7 +65,7 @@ func TestSearchView_PromptToResultsToPager(t *testing.T) {
 		t.Error("q in the pager should not exit the section")
 	}
 	v = got
-	if !strings.Contains(v.View(), "Your receipt #4432") {
+	if !strings.Contains(v.View().Content, "Your receipt #4432") {
 		t.Error("q should return to the results index")
 	}
 }
@@ -78,13 +78,13 @@ func TestSearchView_NoMatchesStaysUsable(t *testing.T) {
 	v = typeStr(v, "zzz")
 	_, cmd := v.Update(kp("enter"))
 	v = send(v, cmd())
-	out := v.View()
+	out := v.View().Content
 	if !strings.Contains(out, "no matches") {
 		t.Errorf("no-matches status missing:\n%s", out)
 	}
 	// The view is still usable: / re-opens the prompt.
-	got, _ := v.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
-	if !strings.Contains(got.View(), "search") {
+	got, _ := v.Update(tea.KeyPressMsg(tea.Key{Code: '/', Text: "/"}))
+	if !strings.Contains(got.View().Content, "search") {
 		t.Error("/ should re-open the search prompt after no matches")
 	}
 }
@@ -100,15 +100,15 @@ func TestSearchView_SlashStartsFreshQuery(t *testing.T) {
 	_, cmd := v.Update(kp("enter"))
 	v = send(v, cmd()) // -> results
 	// Re-open with / and type a new query.
-	v, _ = v.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	v, _ = v.Update(tea.KeyPressMsg(tea.Key{Code: '/', Text: "/"}))
 	v = typeStr(v, "flight")
 	got, cmd := v.Update(kp("enter"))
 	v = send(got, cmd())
-	if strings.Contains(v.View(), "receiptflight") {
-		t.Errorf("/ did not clear the prior query; got accumulated search:\n%s", v.View())
+	if strings.Contains(v.View().Content, "receiptflight") {
+		t.Errorf("/ did not clear the prior query; got accumulated search:\n%s", v.View().Content)
 	}
-	if !strings.Contains(v.View(), `"flight"`) {
-		t.Errorf("fresh query should be just 'flight':\n%s", v.View())
+	if !strings.Contains(v.View().Content, `"flight"`) {
+		t.Errorf("fresh query should be just 'flight':\n%s", v.View().Content)
 	}
 }
 
@@ -129,7 +129,7 @@ func TestSearchView_StaleLoadIgnoredInPromptMode(t *testing.T) {
 	// dispatch a load from results, capture without delivering
 	_, loadCmd := v.Update(kp("enter"))
 	// re-open the prompt (fresh) and type a new query while the load is in flight
-	v, _ = v.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
+	v, _ = v.Update(tea.KeyPressMsg(tea.Key{Code: '/', Text: "/"}))
 	v = typeStr(v, "abc")
 	// now the stale load lands
 	v = send(v, loadCmd())
@@ -167,7 +167,7 @@ func TestSearchView_EscFromEmptyPromptExits(t *testing.T) {
 	v.SetSize(100, 20)
 	v.Init()
 	// esc before any search backs out of the section.
-	_, cmd := v.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	_, cmd := v.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
 	if cmd == nil {
 		t.Fatal("esc from an unsearched prompt should exitSection")
 	}
@@ -186,7 +186,7 @@ func TestSearchView_SanitizesHostileHitFields(t *testing.T) {
 	v = typeStr(v, "x")
 	_, cmd := v.Update(kp("enter"))
 	v = send(v, cmd())
-	if strings.ContainsRune(v.View(), 0x1b) {
+	if strings.ContainsRune(v.View().Content, 0x1b) {
 		t.Error("search results leaked an ESC from a hostile sender/subject")
 	}
 }

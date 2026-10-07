@@ -5,7 +5,7 @@ import (
 	"errors"
 	"os"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 	"golang.org/x/term"
 
 	"github.com/joestump/reduit/internal/tui/store"
@@ -37,7 +37,7 @@ var (
 // resume on ctrl-z (SPEC-0005 REQ "Terminal Discipline": restore completely on
 // exit, suspend, and signal; never corrupt the scrollback).
 var newProgram = func(ctx context.Context, m tea.Model) *tea.Program {
-	return tea.NewProgram(m, tea.WithAltScreen(), tea.WithContext(ctx))
+	return tea.NewProgram(m, tea.WithContext(ctx))
 }
 
 // Run gates on an interactive terminal and, if satisfied, runs the TUI to

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	tuistore "github.com/joestump/reduit/internal/tui/store"
 	"github.com/joestump/reduit/internal/tui/styles"
@@ -32,11 +32,11 @@ func send(v sectionView, msg tea.Msg) sectionView {
 	return v
 }
 
-func kp(s string) tea.KeyMsg {
+func kp(s string) tea.KeyPressMsg {
 	if s == "enter" {
-		return tea.KeyMsg{Type: tea.KeyEnter}
+		return tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter})
 	}
-	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)}
+	return tea.KeyPressMsg(tea.Key{Code: []rune(s)[0], Text: s})
 }
 
 func TestMetadataView(t *testing.T) {
@@ -46,14 +46,14 @@ func TestMetadataView(t *testing.T) {
 		{ID: "1", Address: "joe@proton.me", State: "active", Messages: 100, Embedded: 40, LastSyncAt: &now},
 	}}
 	v := drive(t, newMetadataView(context.Background(), r, st, g))
-	out := v.View()
+	out := v.View().Content
 	if !strings.Contains(out, "joe@proton.me") || !strings.Contains(out, "40%") {
 		t.Errorf("metadata view missing mailbox/coverage:\n%s", out)
 	}
 	// Empty cache → empty state, not an error.
 	ev := drive(t, newMetadataView(context.Background(), fakeReader{}, st, g))
-	if !strings.Contains(ev.View(), "no mailboxes yet") {
-		t.Errorf("metadata empty state missing:\n%s", ev.View())
+	if !strings.Contains(ev.View().Content, "no mailboxes yet") {
+		t.Errorf("metadata empty state missing:\n%s", ev.View().Content)
 	}
 	// q backs out.
 	if _, cmd := v.Update(kp("q")); cmd == nil {
@@ -70,7 +70,7 @@ func TestStatsView(t *testing.T) {
 		syncRunOK:   true,
 	}
 	v := drive(t, newStatsView(context.Background(), r, st, g))
-	out := v.View()
+	out := v.View().Content
 	for _, want := range []string{"cache stats", "1000", "25%", "database size"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("stats view missing %q:\n%s", want, out)
@@ -85,8 +85,8 @@ func TestStatsView(t *testing.T) {
 	// A never-synced mailbox reads "never synced", not a crash.
 	nr := fakeReader{mailboxStat: []tuistore.MailboxStat{{ID: "1", Address: "new@proton.me"}}, syncRunOK: false}
 	nv := drive(t, newStatsView(context.Background(), nr, st, g))
-	if !strings.Contains(nv.View(), "never synced") {
-		t.Errorf("never-synced mailbox missing:\n%s", nv.View())
+	if !strings.Contains(nv.View().Content, "never synced") {
+		t.Errorf("never-synced mailbox missing:\n%s", nv.View().Content)
 	}
 }
 
@@ -123,16 +123,16 @@ func TestAttachmentsView_IndexToDetailAndBack(t *testing.T) {
 		{ID: "a1", Filename: "invoice.pdf", MIME: "application/pdf", SizeBytes: 2048, MessageSubj: "Your receipt", HasText: true},
 	}}
 	v := drive(t, newAttachmentsView(context.Background(), r, st, g))
-	if !strings.Contains(v.View(), "invoice.pdf") {
-		t.Fatalf("attachments index missing file:\n%s", v.View())
+	if !strings.Contains(v.View().Content, "invoice.pdf") {
+		t.Fatalf("attachments index missing file:\n%s", v.View().Content)
 	}
 	// enter opens the detail; the fake returns found=false → the "no longer in
 	// cache" note (found=false path), which still must render without crashing.
 	v = send(v, kp("enter"))
 	// The Init returned a cmd; simulate the text-load message.
 	v = send(v, attachmentTextMsg{text: "Total due: $9.99", found: true})
-	if !strings.Contains(v.View(), "Total due: $9.99") {
-		t.Errorf("attachment detail missing extracted text:\n%s", v.View())
+	if !strings.Contains(v.View().Content, "Total due: $9.99") {
+		t.Errorf("attachment detail missing extracted text:\n%s", v.View().Content)
 	}
 	// q returns to the index (not exitSection).
 	got, cmd := v.Update(kp("q"))
@@ -140,7 +140,7 @@ func TestAttachmentsView_IndexToDetailAndBack(t *testing.T) {
 		t.Error("q in the detail pager should not exit the section")
 	}
 	v = got
-	if !strings.Contains(v.View(), "invoice.pdf") {
+	if !strings.Contains(v.View().Content, "invoice.pdf") {
 		t.Error("q should return to the attachments index")
 	}
 }
@@ -149,16 +149,16 @@ func TestAttachmentsView_EmptyAndNoText(t *testing.T) {
 	st, g := testStyleG()
 	// Empty cache.
 	e := drive(t, newAttachmentsView(context.Background(), fakeReader{}, st, g))
-	if !strings.Contains(e.View(), "no attachments cached yet") {
-		t.Errorf("attachments empty state missing:\n%s", e.View())
+	if !strings.Contains(e.View().Content, "no attachments cached yet") {
+		t.Errorf("attachments empty state missing:\n%s", e.View().Content)
 	}
 	// An attachment with no extracted text yet.
 	r := fakeReader{attachments: []tuistore.AttachmentRow{{ID: "a1", Filename: "x.bin"}}}
 	v := drive(t, newAttachmentsView(context.Background(), r, st, g))
 	v = send(v, kp("enter"))
 	v = send(v, attachmentTextMsg{text: "", found: true})
-	if !strings.Contains(v.View(), "no extracted text yet") {
-		t.Errorf("no-text note missing:\n%s", v.View())
+	if !strings.Contains(v.View().Content, "no extracted text yet") {
+		t.Errorf("no-text note missing:\n%s", v.View().Content)
 	}
 }
 
@@ -168,14 +168,14 @@ func TestFactsView_ContactsToFacts(t *testing.T) {
 		{ID: "c1", DisplayName: "Alice", Address: "alice@x.co", FactCount: 2},
 	}}
 	v := drive(t, newFactsView(context.Background(), r, st, g))
-	if !strings.Contains(v.View(), "Alice") {
-		t.Fatalf("contacts index missing name:\n%s", v.View())
+	if !strings.Contains(v.View().Content, "Alice") {
+		t.Fatalf("contacts index missing name:\n%s", v.View().Content)
 	}
 	v = send(v, kp("enter"))
 	v = send(v, factsLoadedMsg{facts: []tuistore.ContactFactRow{
 		{Fact: "based in Berlin", Category: "location", SourceMessageHash: "abcdef1234567890"},
 	}})
-	out := v.View()
+	out := v.View().Content
 	if !strings.Contains(out, "based in Berlin") || !strings.Contains(out, "abcdef12") {
 		t.Errorf("facts detail missing fact/citation:\n%s", out)
 	}
@@ -186,8 +186,8 @@ func TestFactsView_ContactsToFacts(t *testing.T) {
 func TestFactsView_Empty(t *testing.T) {
 	st, g := testStyleG()
 	e := drive(t, newFactsView(context.Background(), fakeReader{}, st, g))
-	if !strings.Contains(e.View(), "no contacts yet") {
-		t.Errorf("facts empty state missing:\n%s", e.View())
+	if !strings.Contains(e.View().Content, "no contacts yet") {
+		t.Errorf("facts empty state missing:\n%s", e.View().Content)
 	}
 }
 
@@ -200,7 +200,7 @@ func TestViews_SanitizeHostileStrings(t *testing.T) {
 		{ID: "a1", Filename: hostile, MIME: "text/plain", MessageSubj: hostile},
 	}}
 	v := drive(t, newAttachmentsView(context.Background(), r, st, g))
-	if strings.ContainsRune(v.View(), 0x1b) {
+	if strings.ContainsRune(v.View().Content, 0x1b) {
 		t.Error("attachments index leaked an ESC from a hostile filename/subject")
 	}
 }

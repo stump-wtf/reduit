@@ -6,10 +6,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/key"
-	"github.com/charmbracelet/bubbles/textinput"
-	"github.com/charmbracelet/bubbles/viewport"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/key"
+	"charm.land/bubbles/v2/textinput"
+	"charm.land/bubbles/v2/viewport"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/joestump/reduit/internal/tui/sanitize"
 	tuistore "github.com/joestump/reduit/internal/tui/store"
@@ -80,10 +80,10 @@ func (v *searchView) CapturesText() bool { return v.mode == modePrompt }
 
 func (v *searchView) SetSize(w, h int) {
 	v.w, v.h = w, h
-	v.input.Width = w - 4
+	v.input.SetWidth(w - 4)
 	v.list.SetHeight(floorOne(h - 3))
-	v.vp.Width = w
-	v.vp.Height = floorOne(h - 1)
+	v.vp.SetWidth(w)
+	v.vp.SetHeight(floorOne(h - 1))
 }
 
 func (v *searchView) Title() string { return "search" }
@@ -267,7 +267,7 @@ func (v *searchView) renderMessage(msg messageLoadedMsg) string {
 	return b.String()
 }
 
-func (v *searchView) View() string {
+func (v *searchView) View() tea.View {
 	switch v.mode {
 	case modePrompt:
 		var b strings.Builder
@@ -276,9 +276,9 @@ func (v *searchView) View() string {
 		b.WriteString(v.input.View())
 		b.WriteString("\n\n")
 		b.WriteString(v.st.Faint.Render("keyword search over your cached mail (FTS). prefix matches, e.g. \"recei\"."))
-		return b.String()
+		return tea.NewView(b.String())
 	case modePager:
-		return v.vp.View()
+		return tea.NewView(v.vp.View())
 	default: // results
 		var b strings.Builder
 		st := v.status
@@ -289,9 +289,9 @@ func (v *searchView) View() string {
 		b.WriteString("\n\n")
 		if len(v.hits) == 0 {
 			b.WriteString(v.st.Empty.Render("press / to search, or q to go back."))
-			return b.String()
+			return tea.NewView(b.String())
 		}
 		b.WriteString(v.list.View())
-		return b.String()
+		return tea.NewView(b.String())
 	}
 }

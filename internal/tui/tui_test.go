@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 )
 
 // withGate temporarily forces the TTY gate to a known state and restores it.
@@ -97,7 +97,7 @@ type quitModel struct{}
 
 func (quitModel) Init() tea.Cmd                       { return tea.Quit }
 func (quitModel) Update(tea.Msg) (tea.Model, tea.Cmd) { return quitModel{}, tea.Quit }
-func (quitModel) View() string                        { return "" }
+func (quitModel) View() tea.View                      { return tea.NewView("") }
 
 // panicModel panics on its first update so the swallow-guard test can assert a
 // panic is surfaced, not masked.
@@ -105,4 +105,4 @@ type panicModel struct{}
 
 func (panicModel) Init() tea.Cmd                       { return func() tea.Msg { return struct{}{} } }
 func (panicModel) Update(tea.Msg) (tea.Model, tea.Cmd) { panic("boom") }
-func (panicModel) View() string                        { return "" }
+func (panicModel) View() tea.View                      { return tea.NewView("") }

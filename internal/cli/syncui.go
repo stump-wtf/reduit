@@ -23,9 +23,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/charmbracelet/bubbles/progress"
-	"github.com/charmbracelet/bubbles/spinner"
-	tea "github.com/charmbracelet/bubbletea"
+	"charm.land/bubbles/v2/progress"
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/lipgloss"
 
 	syncengine "github.com/joestump/reduit/internal/sync"
@@ -104,7 +104,7 @@ func newSyncModel() syncModel {
 	sp := spinner.New()
 	sp.Spinner = spinner.Dot
 	return syncModel{
-		bar:   progress.New(progress.WithDefaultGradient()),
+		bar:   progress.New(progress.WithDefaultBlend()),
 		spin:  sp,
 		order: nil,
 		boxes: make(map[string]*mailboxProgress),
@@ -136,7 +136,7 @@ func (m syncModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		// Leave room for the percent + padding; the bar clamps its own width.
-		m.bar.Width = clampWidth(msg.Width - 4)
+		m.bar.SetWidth(clampWidth(msg.Width - 4))
 		return m, nil
 
 	case mailboxStartedMsg:
@@ -190,11 +190,11 @@ func (m syncModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.spin, cmd = m.spin.Update(msg)
 		return m, cmd
 
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		// Ctrl-C: request quit. The CLI's signal.NotifyContext also cancels the
 		// run's context, so the engine stops too (SPEC-0012 "Interrupt restores
 		// the terminal").
-		if msg.Type == tea.KeyCtrlC {
+		if msg.String() == "ctrl+c" {
 			m.done = true
 			return m, tea.Quit
 		}
@@ -205,10 +205,10 @@ func (m syncModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // View renders the pinned header: one line per mailbox (address + phase +
 // progress) with the shared bar on the currently-backfilling mailbox. Bubble
 // Tea keeps this pinned above the scrolling log region.
-func (m syncModel) View() string {
+func (m syncModel) View() tea.View {
 	if m.done {
 		// Nothing pinned once we've quit; the summary table prints after teardown.
-		return ""
+		return tea.NewView("")
 	}
 	var b strings.Builder
 	for _, id := range m.order {
@@ -216,7 +216,7 @@ func (m syncModel) View() string {
 		b.WriteString(m.renderMailbox(mp))
 		b.WriteByte('\n')
 	}
-	return b.String()
+	return tea.NewView(b.String())
 }
 
 // renderMailbox renders a single mailbox's status line. Backfill shows the

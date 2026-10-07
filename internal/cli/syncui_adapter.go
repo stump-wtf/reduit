@@ -25,7 +25,7 @@ import (
 	"strings"
 	"sync"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	syncengine "github.com/joestump/reduit/internal/sync"
 )

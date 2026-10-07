@@ -1,6 +1,6 @@
 package tui
 
-import "github.com/charmbracelet/bubbles/key"
+import "charm.land/bubbles/v2/key"
 
 // keyMap is the TUI's mutt-familiar, keyboard-first binding set. The root owns
 // the global keys (help, quit, back) and the shared navigation keys (j/k,

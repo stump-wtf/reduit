@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
+	tea "charm.land/bubbletea/v2"
 
 	"github.com/joestump/reduit/internal/config"
 	"github.com/joestump/reduit/internal/proton"
@@ -36,8 +36,8 @@ func updateModel(m syncModel, msg tea.Msg) syncModel {
 func TestSyncModel_MailboxStartedPinsRowBeforeEnumeration(t *testing.T) {
 	m := newSyncModel()
 	// Before any event the header is empty (no rows).
-	if strings.TrimSpace(m.View()) != "" {
-		t.Fatalf("view before any event = %q, want empty", m.View())
+	if strings.TrimSpace(m.View().Content) != "" {
+		t.Fatalf("view before any event = %q, want empty", m.View().Content)
 	}
 
 	m = updateModel(m, mailboxStartedMsg{ev: syncengine.MailboxStarted{MailboxID: "mb-1", Address: "joe@proton.test"}})
@@ -45,7 +45,7 @@ func TestSyncModel_MailboxStartedPinsRowBeforeEnumeration(t *testing.T) {
 	if mp == nil || mp.phase != phaseStarting {
 		t.Fatalf("after started: %+v, want a row in phaseStarting", mp)
 	}
-	if view := m.View(); !strings.Contains(view, "joe@proton.test") {
+	if view := m.View().Content; !strings.Contains(view, "joe@proton.test") {
 		t.Errorf("view after started missing address (empty header during enumeration): %q", view)
 	}
 }
@@ -70,7 +70,7 @@ func TestSyncModel_BackfillAdvancesBar(t *testing.T) {
 		t.Errorf("percent at 2/4 = %v, want 0.5", got)
 	}
 
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "joe@proton.test") {
 		t.Errorf("view missing mailbox address: %q", view)
 	}
@@ -94,7 +94,7 @@ func TestSyncModel_BackfillToTailSwitchesIndeterminate(t *testing.T) {
 	if m.boxes["mb-1"].phase != phaseTail {
 		t.Fatalf("phase after tail batch = %v, want tail", m.boxes["mb-1"].phase)
 	}
-	view := m.View()
+	view := m.View().Content
 	if strings.Contains(view, "2/2") {
 		t.Errorf("tail view should not show a determinate count: %q", view)
 	}
@@ -113,7 +113,7 @@ func TestSyncModel_MultiMailboxRendersPerMailbox(t *testing.T) {
 	m = updateModel(m, messageAppliedMsg{ev: syncengine.MessageApplied{MailboxID: "mb-a", Done: 1, Total: 3}})
 	m = updateModel(m, tailBatchAppliedMsg{ev: syncengine.TailBatchApplied{MailboxID: "mb-b", Events: 1}})
 
-	view := m.View()
+	view := m.View().Content
 	if !strings.Contains(view, "a@proton.test") || !strings.Contains(view, "b@proton.test") {
 		t.Errorf("view missing a per-mailbox line: %q", view)
 	}
@@ -150,8 +150,8 @@ func TestSyncModel_MailboxDoneMarksStatus(t *testing.T) {
 		MailboxID: "mb-1",
 		Summary:   syncengine.RunSummary{Address: "joe@proton.test", Err: context.Canceled},
 	}})
-	if !strings.Contains(m.View(), "FAILED") {
-		t.Errorf("failed mailbox not shown FAILED: %q", m.View())
+	if !strings.Contains(m.View().Content, "FAILED") {
+		t.Errorf("failed mailbox not shown FAILED: %q", m.View().Content)
 	}
 	if !m.boxes["mb-1"].failed {
 		t.Error("mailbox not marked failed")
