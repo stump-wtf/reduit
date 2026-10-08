@@ -18,7 +18,7 @@ require (
 	github.com/ProtonMail/gluon v0.0.0-20261009103728-2561acfbad82
 	github.com/ProtonMail/go-proton-api v0.0.0-20260916131751-882710fb04bb
 	github.com/ProtonMail/gopenpgp/v2 v2.11.1
-	github.com/charmbracelet/log v1.0.0
+	github.com/charmbracelet/log/v2 v2.0.1
 	github.com/charmbracelet/x/ansi v0.11.9
 	github.com/google/uuid v1.6.0
 	github.com/jmoiron/sqlx v1.4.0
