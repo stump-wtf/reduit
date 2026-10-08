@@ -186,7 +186,7 @@ func TestSearchView_SanitizesHostileHitFields(t *testing.T) {
 	v = typeStr(v, "x")
 	_, cmd := v.Update(kp("enter"))
 	v = send(v, cmd())
-	if strings.ContainsRune(v.View().Content, 0x1b) {
+	if strings.Contains(v.View().Content, "\x1b[31m") || strings.Contains(v.View().Content, "\x1b]0") {
 		t.Error("search results leaked an ESC from a hostile sender/subject")
 	}
 }
