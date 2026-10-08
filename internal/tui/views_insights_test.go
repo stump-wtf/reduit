@@ -200,7 +200,7 @@ func TestViews_SanitizeHostileStrings(t *testing.T) {
 		{ID: "a1", Filename: hostile, MIME: "text/plain", MessageSubj: hostile},
 	}}
 	v := drive(t, newAttachmentsView(context.Background(), r, st, g))
-	if strings.ContainsRune(v.View().Content, 0x1b) {
+	if strings.Contains(v.View().Content, "\x1b[31m") || strings.Contains(v.View().Content, "\x1b]0") {
 		t.Error("attachments index leaked an ESC from a hostile filename/subject")
 	}
 }

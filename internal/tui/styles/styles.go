@@ -14,7 +14,7 @@
 // ecosystem), SPEC-0005 REQ "Bubble Tea Application, Mutt Design Language".
 package styles
 
-import "github.com/charmbracelet/lipgloss"
+import "charm.land/lipgloss/v2"
 
 // Palette — the design-system tokens (design.md "Tokens"). Named by role so
 // call sites read intent, not hex.
