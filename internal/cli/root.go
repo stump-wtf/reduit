@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	charmlog "github.com/charmbracelet/log"
+	charmlog "charm.land/log/v2"
 	"github.com/spf13/cobra"
 
 	"github.com/joestump/reduit/internal/config"

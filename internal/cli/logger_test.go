@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	charmlog "github.com/charmbracelet/log"
+	charmlog "charm.land/log/v2"
 
 	"github.com/joestump/reduit/internal/config"
 )
