@@ -9,7 +9,7 @@ go 1.26.1
 //   - GO-2025-3955 / CVE-2025-58188 (crypto/x509 NotAfter time DoS)
 // All three are fixed in 1.26.2. The `go 1.26.1` line above is the
 // language-version floor; `toolchain` pins the actual compiler.
-toolchain go1.27.1
+toolchain go1.27.2
 
 require (
 	charm.land/bubbles/v2 v2.2.1

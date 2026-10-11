@@ -31,10 +31,16 @@ DOCKER_TAG  ?= $(VERSION)
 # version preference: staticcheck parses the compiler's export data, and
 # a release predating the toolchain fails every package with "export data
 # version N is greater than maximum supported version M" rather than
-# reporting findings. 2025.1.1 cannot read Go 1.27's format, so bumping
-# the go.mod toolchain requires bumping this in the same change.
+# reporting findings. 2025.1.1 cannot read Go 1.27's format, so the
+# toolchain here may only advance when STATICCHECK_VERSION grows a
+# reader for the new format's export data.
+#
+# @joestump-agent 10/11/2026 - go1.27.2 ships export data v5, which
+#   2026.2.1 — still the newest staticcheck release — cannot read, so
+#   the linter is held on go1.27.1 by hand instead of tracking go.mod's
+#   toolchain line. Revisit when a staticcheck release parses v5.
 STATICCHECK_VERSION   ?= 2026.2.1
-STATICCHECK_TOOLCHAIN := $(shell awk '/^toolchain /{print $$2}' go.mod)
+STATICCHECK_TOOLCHAIN ?= go1.27.1
 
 .PHONY: all
 all: fmt lint test build
