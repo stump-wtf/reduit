@@ -10,19 +10,22 @@ import (
 )
 
 // fakeMetadataPager scripts metadata pages for collectBackfillIDs, recording the
-// page indices requested so the paging loop can be asserted.
+// page indices and filters requested so the paging loop and its ordering can be
+// asserted.
 type fakeMetadataPager struct {
 	pages       [][]gpa.MessageMetadata
 	err         error
 	pagesAsked  []int
+	filters     []gpa.MessageFilter
 	pageSizeGot int
 }
 
-func (f *fakeMetadataPager) GetMessageMetadataPage(_ context.Context, page, pageSize int, _ gpa.MessageFilter) ([]gpa.MessageMetadata, error) {
+func (f *fakeMetadataPager) GetMessageMetadataPage(_ context.Context, page, pageSize int, filter gpa.MessageFilter) ([]gpa.MessageMetadata, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
 	f.pagesAsked = append(f.pagesAsked, page)
+	f.filters = append(f.filters, filter)
 	f.pageSizeGot = pageSize
 	if page < 0 || page >= len(f.pages) {
 		return nil, nil
@@ -101,6 +104,81 @@ func TestCollectBackfillPropagatesError(t *testing.T) {
 	pager := &fakeMetadataPager{err: sentinel}
 	if _, err := collectBackfillIDs(context.Background(), pager, time.Unix(0, 0)); err == nil {
 		t.Fatal("want error, got nil")
+	}
+}
+
+// descMailbox scripts a mailbox of total messages as full newest-first pages:
+// id "mN" carries time N, page 0 holds the newest backfillPageSize rows, and so
+// on — the order Proton returns when MessageFilter.Desc is set.
+func descMailbox(total int) [][]gpa.MessageMetadata {
+	pages := make([][]gpa.MessageMetadata, (total+backfillPageSize-1)/backfillPageSize)
+	for i := range pages {
+		rows := make([]gpa.MessageMetadata, 0, backfillPageSize)
+		for k := 0; k < backfillPageSize && i*backfillPageSize+k < total; k++ {
+			seq := total - i*backfillPageSize - k // descending across pages
+			rows = append(rows, meta("m"+itoa(seq), int64(seq)))
+		}
+		pages[i] = rows
+	}
+	return pages
+}
+
+// TestCollectBackfillStopsAtWindowEdge: on a large mailbox a bounded window
+// must stop paging at the first page whose oldest row predates `since`, instead
+// of enumerating every page. Here 30 pages of history, but only the newest 202
+// messages fall inside the window — two requests must suffice.
+func TestCollectBackfillStopsAtWindowEdge(t *testing.T) {
+	t.Parallel()
+	const total = 4501 // 30 pages: 29 full + one short final (oldest) page
+	pager := &fakeMetadataPager{pages: descMailbox(total)}
+	since := time.Unix(4300, 0) // window keeps m4300..m4501
+
+	ids, err := collectBackfillIDs(context.Background(), pager, since)
+	if err != nil {
+		t.Fatalf("collectBackfillIDs: %v", err)
+	}
+	if len(ids) != 202 { // m4300..m4501 inclusive
+		t.Fatalf("got %d ids, want %d", len(ids), 202)
+	}
+	// Page 0 is all inside the window; page 1 straddles its edge and its last
+	// row (ts 4202 < since) ends the scan — the other 28 pages are never asked.
+	if len(pager.pagesAsked) != 2 || pager.pagesAsked[0] != 0 || pager.pagesAsked[1] != 1 {
+		t.Errorf("pages asked = %v, want exactly [0 1] on a %d-message mailbox", pager.pagesAsked, total)
+	}
+	for i, f := range pager.filters {
+		if !bool(f.Desc) {
+			t.Errorf("page %d requested without Desc: windowed scan must go newest-first", i)
+		}
+	}
+	// Still oldest-first overall, tie-broken by id, despite descending paging.
+	if ids[0] != "m4300" || ids[1] != "m4301" || ids[len(ids)-1] != "m4501" {
+		t.Errorf("order wrong: first=%q second=%q last=%q", ids[0], ids[1], ids[len(ids)-1])
+	}
+}
+
+// TestCollectBackfillZeroWindowWalksEverything: a full-mailbox backfill
+// (since = zero) has no edge to stop at, so it keeps the ascending full walk
+// with no descending hint — every page of the mailbox is enumerated.
+func TestCollectBackfillZeroWindowWalksEverything(t *testing.T) {
+	t.Parallel()
+	const total = 4501
+	pager := &fakeMetadataPager{pages: descMailbox(total)}
+
+	ids, err := collectBackfillIDs(context.Background(), pager, time.Unix(0, 0))
+	if err != nil {
+		t.Fatalf("collectBackfillIDs: %v", err)
+	}
+	if len(ids) != total {
+		t.Fatalf("got %d ids, want all %d", len(ids), total)
+	}
+	// The short final page ends the ascending walk; no extra empty request.
+	if len(pager.pagesAsked) != (total+backfillPageSize-1)/backfillPageSize {
+		t.Errorf("pages asked = %d, want full walk of %d", len(pager.pagesAsked), (total+backfillPageSize-1)/backfillPageSize)
+	}
+	for i, f := range pager.filters {
+		if bool(f.Desc) {
+			t.Errorf("page %d requested with Desc: full backfill must keep the ascending walk", i)
+		}
 	}
 }
 

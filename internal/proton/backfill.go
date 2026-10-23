@@ -37,17 +37,31 @@ const backfillPageSize = 150
 //
 // Server-side time filtering is not available in this pin of go-proton-api:
 // gpa.MessageFilter exposes only ID/Subject/AddressID/ExternalID/LabelID/EndID/
-// Desc — no time lower-bound — so the window is applied client-side over the
-// paged scan. The scan still walks the mailbox's metadata pages once; the window
-// bounds which ids are RETAINED for backfill, not how many pages are requested.
+// Desc — no time lower-bound — so the window is applied client-side. What the
+// filter does offer is order: with Desc set, the API returns each page
+// newest-first, which lets a bounded backfill stop paging early. When since is
+// non-zero the scan requests pages newest-first and halts the moment a page's
+// oldest row is older than since: Proton pages monotonically in the requested
+// direction, so every later page is older still and cannot contribute. The
+// request count is therefore bounded by the window plus one page, whatever the
+// mailbox's total size. When since is zero (full-mailbox backfill) there is
+// nothing to stop at, so the scan keeps its original ascending full walk.
 //
-// Ordering: results are sorted oldest-first by (Time, ID). Oldest-first is the
-// friendliest order for a resumable backfill — an interrupted run has imported
-// the oldest messages and the engine can resume forward without re-walking what
-// it already applied. The ID tie-break makes the order deterministic when two
-// messages share a timestamp.
+// Ordering: results are always sorted oldest-first by (Time, ID), independent
+// of the direction the pages were requested in. Oldest-first is the friendliest
+// order for a resumable backfill — an interrupted run has imported the oldest
+// messages and the engine can resume forward without re-walking what it already
+// applied. The ID tie-break makes the order deterministic when two messages
+// share a timestamp.
 func collectBackfillIDs(ctx context.Context, p metadataPager, since time.Time) ([]string, error) {
 	sinceUnix := since.Unix()
+	windowed := sinceUnix > 0
+	filter := gpa.MessageFilter{}
+	if windowed {
+		// Newest-first so the scan can stop as soon as it pages past the window
+		// (see the doc above); a full-mailbox backfill keeps the ascending walk.
+		filter.Desc = gpa.Bool(true)
+	}
 	type row struct {
 		id string
 		ts int64
@@ -61,7 +75,7 @@ func collectBackfillIDs(ctx context.Context, p metadataPager, since time.Time) (
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		metas, err := p.GetMessageMetadataPage(ctx, page, backfillPageSize, gpa.MessageFilter{})
+		metas, err := p.GetMessageMetadataPage(ctx, page, backfillPageSize, filter)
 		if err != nil {
 			return nil, classifyError(err)
 		}
@@ -73,6 +87,13 @@ func collectBackfillIDs(ctx context.Context, p metadataPager, since time.Time) (
 		// A short (or empty) page is the last page under Proton's paging
 		// contract, so we stop rather than issue a further empty request.
 		if len(metas) < backfillPageSize {
+			break
+		}
+		// Windowed (descending) scan: rows within a page are newest-first, so
+		// the page's LAST row is its oldest. Once that one predates the window
+		// this page holds its final qualifying rows and every later page is
+		// older still — keep what matched and stop enumerating.
+		if windowed && metas[len(metas)-1].Time < sinceUnix {
 			break
 		}
 	}
