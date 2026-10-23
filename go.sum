@@ -16,6 +16,8 @@ github.com/ProtonMail/bcrypt v0.0.0-20211005172633-e235017c1baf h1:yc9daCCYUefEs
 github.com/ProtonMail/bcrypt v0.0.0-20211005172633-e235017c1baf/go.mod h1:o0ESU9p83twszAU8LBeJKFAAMX14tISa0yk4Oo5TOqo=
 github.com/ProtonMail/gluon v0.0.0-20261009103728-2561acfbad82 h1:Z/JRQA6pS20obWOvG+h9cSgt3Y6vgcv6+ExcitkzTpk=
 github.com/ProtonMail/gluon v0.0.0-20261009103728-2561acfbad82/go.mod h1:Aj/vR1QWC96m2fFMhu92LNX/pD6ZH73jNFDDqdTgnoE=
+github.com/ProtonMail/gluon v0.0.0-20261022105838-6e4cdbc4bebc h1:3JApADOesXTGRbJVrmtK+6MjCsmCWDp/SLXPmjeOVXM=
+github.com/ProtonMail/gluon v0.0.0-20261022105838-6e4cdbc4bebc/go.mod h1:i3CLtR5PvXNFuFLS87r/VzsB3qnLhrmVm4SK3vm9Wls=
 github.com/ProtonMail/go-crypto v0.0.0-20230321155629-9a39f2531310/go.mod h1:8TI4H3IbrackdNgv+92dI+rhpCaLqM0IfpgCgenFvRE=
 github.com/ProtonMail/go-crypto v1.5.2 h1:cucYnvqcY7UOXVD//mSyjeaPY0SSN3v5cDkYPxumINk=
 github.com/ProtonMail/go-crypto v1.5.2/go.mod h1:/RaSu30DaKO4RY+XdV/ACcCcZkGr7AhUIduq5sjzzCo=
