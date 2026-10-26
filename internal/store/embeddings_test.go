@@ -153,6 +153,28 @@ func TestUpsertEmbeddingRejectsPoisonInput(t *testing.T) {
 	}
 }
 
+// TestEmbeddingReadsRefuseBlankModel: the reads demand a model just like the
+// write does. An empty name matches no stored row, so a silent empty answer
+// would read as "nothing embedded yet", and a blank-model MissingEmbeddings
+// would report every message as missing — caller bugs, not data states.
+func TestEmbeddingReadsRefuseBlankModel(t *testing.T) {
+	t.Parallel()
+	st := newTestStore(t)
+	seedMailbox(t, st, testMailboxID, "joe@example.com")
+	ctx := context.Background()
+	for _, model := range []string{"", "   "} {
+		if _, err := st.MissingEmbeddings(ctx, model, 0); err == nil {
+			t.Errorf("MissingEmbeddings(%q) = nil error, want error", model)
+		}
+		if _, err := st.AllEmbeddings(ctx, model); err == nil {
+			t.Errorf("AllEmbeddings(%q) = nil error, want error", model)
+		}
+		if _, err := st.CountEmbedded(ctx, model); err == nil {
+			t.Errorf("CountEmbedded(%q) = nil error, want error", model)
+		}
+	}
+}
+
 // TestEmbeddingsConvergeNotDuplicate: (hash, model) is the primary key, so a
 // re-embed converges on the row instead of growing the table, and two models
 // for one hash coexist (SPEC-0008 "Two models coexist for one message").

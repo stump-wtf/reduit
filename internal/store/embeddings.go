@@ -149,6 +149,8 @@ func (t *Tx) UpsertEmbedding(ctx context.Context, hash, model string, vec []floa
 // import becomes searchable before old mail. The LEFT JOIN is per model: a
 // message embedded under another model name still counts as missing here,
 // which is what lets a second model be backfilled without touching the first.
+// A blank model is an error, not "everything is missing": matching the write
+// side, since an empty name is a caller bug rather than a data state.
 //
 // Note the deliberate difference from the `status` tool (stats.go), which
 // counts a message as embedded when ANY model has a vector for it. That count
@@ -158,6 +160,9 @@ func (t *Tx) UpsertEmbedding(ctx context.Context, hash, model string, vec []floa
 func (s *Store) MissingEmbeddings(ctx context.Context, model string, limit int) ([]EmbedCandidate, error) {
 	if s == nil || s.DB == nil {
 		return nil, errNotOpen
+	}
+	if strings.TrimSpace(model) == "" {
+		return nil, fmt.Errorf("store: missing embeddings: empty model")
 	}
 	if limit <= 0 {
 		limit = 500
@@ -189,10 +194,14 @@ func (s *Store) MissingEmbeddings(ctx context.Context, model string, limit int) 
 //
 // A row whose blob disagrees with its dim column is an error, not a skipped
 // row: silently dropping vectors would make recall look like it degraded on
-// its own.
+// its own. A blank model is an error too — it can match no stored row, so an
+// empty result would be indistinguishable from "nothing embedded yet".
 func (s *Store) AllEmbeddings(ctx context.Context, model string) ([]StoredEmbedding, error) {
 	if s == nil || s.DB == nil {
 		return nil, errNotOpen
+	}
+	if strings.TrimSpace(model) == "" {
+		return nil, fmt.Errorf("store: all embeddings: empty model")
 	}
 	const q = `SELECT hash, dim, vec FROM embeddings WHERE model = ? ORDER BY hash`
 	var rows []embeddingRow
@@ -214,9 +223,13 @@ func (s *Store) AllEmbeddings(ctx context.Context, model string) ([]StoredEmbedd
 // message, since (hash, model) is the key — for progress reporting during a
 // backfill. For the corpus-wide "how much is searchable" number, use the
 // status stats (stats.go), which count a message with any model's vector.
+// A blank model is an error, matching the write side.
 func (s *Store) CountEmbedded(ctx context.Context, model string) (int64, error) {
 	if s == nil || s.DB == nil {
 		return 0, errNotOpen
+	}
+	if strings.TrimSpace(model) == "" {
+		return 0, fmt.Errorf("store: count embedded: empty model")
 	}
 	const q = `SELECT COUNT(*) FROM embeddings WHERE model = ?`
 	var n int64
