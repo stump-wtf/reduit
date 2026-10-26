@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -36,10 +37,10 @@ func seedBrowseCorpus(t *testing.T, st *Store) []MessageRow {
 		for i := range n {
 			rows = append(rows, MessageRow{
 				MailboxID: testMailboxID,
-				ProtonID:  folder + "-p" + itoa(minuteOffset+i),
+				ProtonID:  folder + "-p" + strconv.Itoa(minuteOffset+i),
 				Timestamp: base.Add(time.Duration(minuteOffset+i) * time.Minute),
-				Sender:    "sender" + itoa(minuteOffset+i) + "@example.com",
-				Subject:   "message " + itoa(minuteOffset+i) + " in " + orNone(folder),
+				Sender:    "sender" + strconv.Itoa(minuteOffset+i) + "@example.com",
+				Subject:   "message " + strconv.Itoa(minuteOffset+i) + " in " + orNone(folder),
 				Folder:    folder,
 			})
 		}
@@ -67,18 +68,6 @@ func seedBrowseCorpus(t *testing.T, st *Store) []MessageRow {
 // browseCorpusSize is the seeded corpus: 12 Inbox + 10 Sent + 8 Archive + 3
 // unlabeled + the 2 tied rows seedBrowseCorpus appends.
 const browseCorpusSize = 35
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var digits []byte
-	for n > 0 {
-		digits = append([]byte{byte('0' + n%10)}, digits...)
-		n /= 10
-	}
-	return string(digits)
-}
 
 func orNone(folder string) string {
 	if folder == "" {
