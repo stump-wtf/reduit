@@ -74,13 +74,15 @@ func encodeVec(vec []float32) []byte {
 // decodeVec reverses encodeVec for a vector declared `dim` elements wide. It
 // errors on a byte count that disagrees with dim — a truncated or hand-edited
 // blob would otherwise yield a short vector that silently scores against a
-// full one — rather than decoding a partial result.
+// full one — rather than decoding a partial result. The length check compares
+// element counts, not dim*4: a corrupt dim near 2^62 would wrap that product
+// and pass the old check straight into a huge allocation.
 func decodeVec(buf []byte, dim int) ([]float32, error) {
 	if dim < 0 {
 		return nil, fmt.Errorf("store: decode vec: negative dim %d", dim)
 	}
-	if len(buf) != dim*4 {
-		return nil, fmt.Errorf("store: decode vec: %d bytes for dim %d (want %d)", len(buf), dim, dim*4)
+	if len(buf)%4 != 0 || len(buf)/4 != dim {
+		return nil, fmt.Errorf("store: decode vec: %d bytes for dim %d (want 4 bytes per element)", len(buf), dim)
 	}
 	vec := make([]float32, dim)
 	for i := range vec {

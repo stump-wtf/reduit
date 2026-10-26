@@ -99,6 +99,14 @@ func TestDecodeVecRejectsMismatchedBlob(t *testing.T) {
 	if _, err := decodeVec(nil, -1); err == nil {
 		t.Error("decodeVec accepted a negative dim")
 	}
+	// A corrupt dim near 2^62 used to wrap dim*4 to 0 and pass the length
+	// check, handing a zero-length blob to a huge allocation. The element
+	// count comparison must refuse it with an error, not panic.
+	for _, dim := range []int{1 << 62, math.MaxInt64} {
+		if _, err := decodeVec(nil, dim); err == nil {
+			t.Errorf("decodeVec accepted an absurd dim %d on an empty blob", dim)
+		}
+	}
 	vec, err := decodeVec(nil, 0)
 	if err != nil || len(vec) != 0 {
 		t.Errorf("decodeVec(nil, 0) = %v, %v; want empty, nil", vec, err)
