@@ -159,6 +159,65 @@ func TestUpsertMessageUpdatesMutableColumnsKeepsID(t *testing.T) {
 	}
 }
 
+// TestUpsertMessageUnreadConverges: upserting unread=true and re-upserting
+// unread=false converges onto the same row and flips the flag in place. The
+// stable hash is untouched by the read-state change (unread is mutable state,
+// never identity), and the message count stays at one.
+func TestUpsertMessageUnreadConverges(t *testing.T) {
+	t.Parallel()
+	st := newTestStore(t)
+	seedMailbox(t, st, testMailboxID, "joe@example.com")
+	ctx := context.Background()
+
+	unread := sampleMessage(testMailboxID, "m1")
+	unread.Unread = true
+	r1, err := st.UpsertMessage(ctx, unread)
+	if err != nil {
+		t.Fatalf("insert unread=true: %v", err)
+	}
+
+	read := sampleMessage(testMailboxID, "m1")
+	read.Unread = false
+	r2, err := st.UpsertMessage(ctx, read)
+	if err != nil {
+		t.Fatalf("re-upsert unread=false: %v", err)
+	}
+
+	if !r1.Inserted {
+		t.Error("first upsert: Inserted=false, want true")
+	}
+	if r2.Inserted {
+		t.Error("re-upsert: Inserted=true, want false (converged, not a new row)")
+	}
+	if r1.Hash != r2.Hash {
+		t.Errorf("hash changed on unread flip: %q != %q (unread must never enter MessageHash)", r1.Hash, r2.Hash)
+	}
+	if n := countRows(t, st, "messages"); n != 1 {
+		t.Errorf("message count = %d, want 1", n)
+	}
+
+	var got struct {
+		Unread bool `db:"unread"`
+	}
+	if err := st.DB.GetContext(ctx, &got, `SELECT unread FROM messages WHERE proton_id = 'm1'`); err != nil {
+		t.Fatalf("read unread: %v", err)
+	}
+	if got.Unread {
+		t.Error("unread still true after re-upsert with unread=false")
+	}
+
+	// The flip back to unread=true must also update the row in place.
+	if _, err := st.UpsertMessage(ctx, unread); err != nil {
+		t.Fatalf("re-upsert unread=true: %v", err)
+	}
+	if err := st.DB.GetContext(ctx, &got, `SELECT unread FROM messages WHERE proton_id = 'm1'`); err != nil {
+		t.Fatalf("read unread again: %v", err)
+	}
+	if !got.Unread {
+		t.Error("unread false after re-upsert with unread=true")
+	}
+}
+
 // TestDerivedDataSurvivesReSync: seeding an embedding row and an attachment with
 // extracted_text, then re-syncing the message, leaves the derived data intact
 // (SPEC-0002 "Derived data survives re-sync").

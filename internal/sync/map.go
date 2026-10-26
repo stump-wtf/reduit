@@ -60,6 +60,7 @@ func mapMessage(mailboxID string, m proton.DecryptedMessage, folders folderResol
 			Subject:   m.Subject,
 			Body:      plain,
 			Folder:    folders.resolve(m.LabelIDs),
+			Unread:    m.Unread,
 		},
 		Contacts:    contactsOf(m),
 		Links:       extractLinks(body),
