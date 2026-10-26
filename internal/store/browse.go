@@ -63,6 +63,19 @@ type FolderCount struct {
 // which is the browse-all case the TUI opens on. Ordering is `ts DESC,
 // hash DESC`, so a page is deterministic even when messages share a timestamp.
 //
+// Two semantics worth naming before callers build on them:
+//
+//   - folder == "" is the browse-all filter, not a folder in its own right:
+//     the "" folder's unlabeled messages have no dedicated page, so the ""
+//     row ListFolders returns can only be rendered from a browse-all listing
+//     (or a future explicit filter for it).
+//
+//   - Only the folder-filtered page is index-served
+//     (idx_messages_folder_ts); browse-all sorts the whole messages table,
+//     because no index leads with ts alone. Acceptable at cache scale, but
+//     the #165 TUI opens on browse-all, so do not assume the default view is
+//     indexed.
+//
 // limit <= 0 applies browseDefaultLimit (200); a larger limit is clamped to
 // browseMaxLimit (1000). A negative offset is treated as 0. Read-only.
 //
