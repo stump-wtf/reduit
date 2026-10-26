@@ -324,6 +324,48 @@ func TestMissingEmbeddingsHonorsLimit(t *testing.T) {
 	}
 }
 
+// TestMissingEmbeddingsOrderIsTotal: messages sharing a timestamp still come
+// back in one deterministic order (hash DESC on the tie, matching the store's
+// other newest-first read), so a caller paging by limit does not see rows
+// move between batch boundaries.
+func TestMissingEmbeddingsOrderIsTotal(t *testing.T) {
+	t.Parallel()
+	st := newTestStore(t)
+	seedMailbox(t, st, testMailboxID, "joe@example.com")
+	ctx := context.Background()
+
+	same := baseTime()
+	h1 := seedEmbedMessage(t, st, "tie-a", same)
+	h2 := seedEmbedMessage(t, st, "tie-b", same)
+
+	first, err := st.MissingEmbeddings(ctx, "m-3em", 0)
+	if err != nil {
+		t.Fatalf("MissingEmbeddings: %v", err)
+	}
+	second, err := st.MissingEmbeddings(ctx, "m-3em", 0)
+	if err != nil {
+		t.Fatalf("MissingEmbeddings again: %v", err)
+	}
+	gotFirst, gotSecond := hashesOf(first), hashesOf(second)
+	if len(gotFirst) != len(gotSecond) {
+		t.Fatalf("row count differs between calls: %d then %d", len(gotFirst), len(gotSecond))
+	}
+	for i := range gotFirst {
+		if gotFirst[i] != gotSecond[i] {
+			t.Fatalf("same-timestamp rows moved between calls: %v then %v", gotFirst, gotSecond)
+		}
+	}
+	want := []string{h1, h2}
+	if h1 < h2 {
+		want = []string{h2, h1}
+	}
+	for i := range want {
+		if first[i].Hash != want[i] {
+			t.Errorf("position %d = %s, want %s (hash DESC on the ts tie)", i, first[i].Hash, want[i])
+		}
+	}
+}
+
 // TestAllEmbeddingsRoundTripsThroughSQLite: what the brute-force scan reads
 // back is element-for-element what was written, per model, and a corrupt row
 // (blob disagreeing with its dim) is an error rather than a silently dropped

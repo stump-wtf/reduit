@@ -146,7 +146,10 @@ func (t *Tx) UpsertEmbedding(ctx context.Context, hash, model string, vec []floa
 // MissingEmbeddings returns messages that have no vector for `model`, newest
 // first (capped at limit; a limit <= 0 applies the 500 default the other list
 // reads use, so no caller issues an unbounded scan), so a fresh
-// import becomes searchable before old mail. The LEFT JOIN is per model: a
+// import becomes searchable before old mail. The order is total —
+// `ts DESC, hash DESC`, matching the store's other newest-first read — so a
+// caller paging by limit sees a stable batch boundary even when messages
+// share a timestamp. The LEFT JOIN is per model: a
 // message embedded under another model name still counts as missing here,
 // which is what lets a second model be backfilled without touching the first.
 // A blank model is an error, not "everything is missing": matching the write
@@ -172,7 +175,7 @@ func (s *Store) MissingEmbeddings(ctx context.Context, model string, limit int) 
         FROM messages m
         LEFT JOIN embeddings e ON e.hash = m.hash AND e.model = ?
         WHERE e.hash IS NULL
-        ORDER BY m.ts DESC
+        ORDER BY m.ts DESC, m.hash DESC
         LIMIT ?`
 	var out []EmbedCandidate
 	if err := s.DB.SelectContext(ctx, &out, q, model, limit); err != nil {
