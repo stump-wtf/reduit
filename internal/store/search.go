@@ -87,6 +87,7 @@ type MessageDetail struct {
 	Subject string    `db:"subject"`
 	Folder  string    `db:"folder"`
 	Body    string    `db:"body"`
+	Unread  bool      `db:"unread"`
 }
 
 // GetMessage returns one cached message by stable hash, and whether it was
@@ -95,7 +96,7 @@ func (s *Store) GetMessage(ctx context.Context, hash string) (MessageDetail, boo
 	if s == nil || s.DB == nil {
 		return MessageDetail{}, false, errors.New("store: not open")
 	}
-	const q = `SELECT hash, ts, sender, subject, folder, body FROM messages WHERE hash = ?`
+	const q = `SELECT hash, ts, sender, subject, folder, body, unread FROM messages WHERE hash = ?`
 	var d MessageDetail
 	if err := s.DB.GetContext(ctx, &d, q, hash); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {

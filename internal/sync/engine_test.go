@@ -389,6 +389,52 @@ func TestTail_AppliesCreatesUpdatesDeletes(t *testing.T) {
 	}
 }
 
+// TestSync_PersistsUnreadFlag: a message synced with Unread=true lands in the
+// store with unread set (mapMessage threads DecryptedMessage.Unread through
+// to the row); flag-only changes in Proton already arrive as EventUpdate, so
+// read-state flips ride the same update path with no event-layer work.
+func TestSync_PersistsUnreadFlag(t *testing.T) {
+	ctx := context.Background()
+	st := newTestStore(t)
+	ks := newMemKeychain()
+	seedActiveMailbox(t, st, ks, "mb-1", "joe@proton.test", "user-1", "uid-1", "tok-1", "pass-1")
+
+	unreadMsg := msg("m1", "Fresh", "alice@example.com", []string{"0"}, "unread body")
+	unreadMsg.Unread = true
+	readMsg := msg("m2", "Seen", "bob@example.com", []string{"0"}, "read body")
+	readMsg.Unread = false
+
+	fake := authedFake("tok-1", "uid-1")
+	fake.LabelList = inboxLabels()
+	fake.LatestEvent = "ev-100"
+	fake.BackfillIDs = []string{"m1", "m2"}
+	fake.Messages = map[string]proton.DecryptedMessage{"m1": unreadMsg, "m2": readMsg}
+
+	eng := newEngine(st, ks, &fakeDialer{clients: map[string]proton.Client{"user-1": fake}}, Config{})
+	if _, err := eng.SyncMailbox(ctx, "mb-1"); err != nil {
+		t.Fatalf("SyncMailbox: %v", err)
+	}
+
+	var stored struct {
+		Unread bool `db:"unread"`
+	}
+	if err := st.DB.GetContext(ctx, &stored, `SELECT unread FROM messages WHERE proton_id = 'm1'`); err != nil {
+		t.Fatalf("read unread for m1: %v", err)
+	}
+	if !stored.Unread {
+		t.Error("unread = false after sync of an unread message, want true")
+	}
+	if err := st.DB.GetContext(ctx, &stored, `SELECT unread FROM messages WHERE proton_id = 'm2'`); err != nil {
+		t.Fatalf("read unread for m2: %v", err)
+	}
+	if stored.Unread {
+		t.Error("unread = true after sync of a read message, want false")
+	}
+	if n := countRows(t, st, `SELECT COUNT(*) FROM messages`); n != 2 {
+		t.Errorf("messages rows = %d, want 2", n)
+	}
+}
+
 func TestResync_ConvergesWithoutDuplicates(t *testing.T) {
 	ctx := context.Background()
 	st := newTestStore(t)

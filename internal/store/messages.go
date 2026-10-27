@@ -41,6 +41,11 @@ type MessageRow struct {
 	Body string
 	// Folder is the engine-derived folder/label label. Mutable.
 	Folder string
+	// Unread is Proton's unread flag for the message (messages.unread).
+	// Mutable, like Folder: read-state changes arrive as flag-only updates
+	// and re-sync overwrites this column in place; it is display state, never
+	// identity, so it never enters MessageHash.
+	Unread bool
 }
 
 // MessageHash computes a message's stable content identity — the value stored
@@ -89,7 +94,7 @@ type UpsertResult struct {
 
 // upsertMessage inserts or converges one message row and reports its stable hash
 // plus whether the row was inserted or updated. On an existing hash it updates
-// ONLY the mutable columns (ts, sender, subject, body, folder) — mailbox_id,
+// ONLY the mutable columns (ts, sender, subject, body, folder, unread) — mailbox_id,
 // proton_id, the internal id, and created_at are preserved, and no derived table
 // is touched. The messages_ai/_au triggers keep messages_fts in sync
 // automatically (ADR-0006), so callers must never write messages_fts directly.
@@ -115,18 +120,19 @@ func upsertMessage(ctx context.Context, e execer, row MessageRow) (UpsertResult,
 	// RETURNING id lets us tell the two apart: it echoes the generated id on an
 	// insert and the pre-existing id on an update.
 	const q = `
-        INSERT INTO messages (id, hash, mailbox_id, proton_id, ts, sender, subject, body, folder)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO messages (id, hash, mailbox_id, proton_id, ts, sender, subject, body, folder, unread)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(hash) DO UPDATE SET
             ts      = excluded.ts,
             sender  = excluded.sender,
             subject = excluded.subject,
             body    = excluded.body,
-            folder  = excluded.folder
+            folder  = excluded.folder,
+            unread  = excluded.unread
         RETURNING id`
 	var returnedID string
 	if err := e.GetContext(ctx, &returnedID, q, id, hash, row.MailboxID, row.ProtonID,
-		row.Timestamp, row.Sender, row.Subject, row.Body, row.Folder); err != nil {
+		row.Timestamp, row.Sender, row.Subject, row.Body, row.Folder, row.Unread); err != nil {
 		return UpsertResult{}, fmt.Errorf("store: upsert message: %w", err)
 	}
 	return UpsertResult{Hash: hash, Inserted: returnedID == id}, nil
