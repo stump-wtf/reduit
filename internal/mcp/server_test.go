@@ -129,8 +129,8 @@ func TestStatusToolEmptyCache(t *testing.T) {
 		t.Errorf("healthy = %v, want true on a migrated cache", out.Healthy)
 	}
 	// schema_version is the newest migration's timestamped id (messages.unread add).
-	if out.SchemaVersion != 20261026000001 {
-		t.Errorf("schema_version = %d, want 20261026000001", out.SchemaVersion)
+	if out.SchemaVersion != 20261026000002 {
+		t.Errorf("schema_version = %d, want 20261026000002", out.SchemaVersion)
 	}
 	if out.Totals != (statusTotals{}) {
 		t.Errorf("totals = %+v, want all zero", out.Totals)

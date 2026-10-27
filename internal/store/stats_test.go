@@ -171,8 +171,8 @@ func TestSchemaVersionReportsHead(t *testing.T) {
 		t.Fatalf("SchemaVersion: %v", err)
 	}
 	// After Migrate the current version must equal the newest migration on disk,
-	// which is the messages.unread column add (20261026000001).
-	if want := int64(20261026000001); v != want {
+	// which is the messages.unread column add (20261026000002).
+	if want := int64(20261026000002); v != want {
 		t.Errorf("SchemaVersion() = %d, want %d", v, want)
 	}
 }
