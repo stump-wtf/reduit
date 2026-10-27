@@ -24,6 +24,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"github.com/jmoiron/sqlx"
 )
 
 // EmbedCandidate is one message that has no vector yet for the requested
@@ -149,11 +151,20 @@ func (t *Tx) UpsertEmbedding(ctx context.Context, hash, model string, vec []floa
 // import becomes searchable before old mail. The order is total —
 // `ts DESC, hash DESC`, matching the store's other newest-first read — so a
 // caller paging by limit sees a stable batch boundary even when messages
-// share a timestamp. The LEFT JOIN is per model: a
+// share a timestamp. The anti-join is per model: a
 // message embedded under another model name still counts as missing here,
 // which is what lets a second model be backfilled without touching the first.
 // A blank model is an error, not "everything is missing": matching the write
 // side, since an empty name is a caller bug rather than a data state.
+//
+// The read is two statements, not one (ADR-0026, #329): stage one picks the
+// batch by hash, stage two fetches the text for exactly those hashes. Nothing
+// indexes the corpus-wide `ts DESC, hash DESC` order, so one statement sorts
+// the whole corpus on every call with every body in the sorter's records — and
+// this is the read a backfill loops on, so the cost is multiplied by the number
+// of batches. The split keeps the sorter's records down to (ts, hash) and
+// answers the text from the UNIQUE index on messages.hash. The price is two
+// read snapshots: a row deleted between the stages is skipped for this pass.
 //
 // Note the deliberate difference from the `status` tool (stats.go), which
 // counts a message as embedded when ANY model has a vector for it. That count
@@ -170,18 +181,74 @@ func (s *Store) MissingEmbeddings(ctx context.Context, model string, limit int) 
 	if limit <= 0 {
 		limit = 500
 	}
-	const q = `
-        SELECT m.hash AS hash, m.subject AS subject, m.body AS body
+	var hashes []string
+	if err := s.DB.SelectContext(ctx, &hashes, missingEmbeddingsPickSQL, model, limit); err != nil {
+		return nil, fmt.Errorf("store: missing embeddings: %w", err)
+	}
+	if len(hashes) == 0 {
+		return nil, nil
+	}
+	fetchSQL, args, err := missingEmbeddingsFetchSQL(hashes)
+	if err != nil {
+		return nil, fmt.Errorf("store: missing embeddings: %w", err)
+	}
+	var rows []EmbedCandidate
+	if err := s.DB.SelectContext(ctx, &rows, s.DB.Rebind(fetchSQL), args...); err != nil {
+		return nil, fmt.Errorf("store: missing embeddings: %w", err)
+	}
+	return orderEmbedCandidates(hashes, rows), nil
+}
+
+// missingEmbeddingsPickSQL is stage one of MissingEmbeddings: the newest-first
+// batch of hashes with no vector for the model. It names only the columns the
+// anti-join and the sort need, so the temp b-tree the ORDER BY forces carries
+// (ts, hash) records and not the corpus's bodies (issue #329). It is a package
+// constant so the plan test explains the statement the store issues.
+const missingEmbeddingsPickSQL = `
+        SELECT m.hash AS hash
         FROM messages m
         LEFT JOIN embeddings e ON e.hash = m.hash AND e.model = ?
         WHERE e.hash IS NULL
         ORDER BY m.ts DESC, m.hash DESC
         LIMIT ?`
-	var out []EmbedCandidate
-	if err := s.DB.SelectContext(ctx, &out, q, model, limit); err != nil {
-		return nil, fmt.Errorf("store: missing embeddings: %w", err)
+
+// missingEmbeddingsFetchSQL is stage two of MissingEmbeddings: the text for
+// exactly the hashes stage one picked. It is a function rather than inline SQL
+// so the placeholder list and the plan test read the same statement the store
+// issues.
+func missingEmbeddingsFetchSQL(hashes []string) (string, []any, error) {
+	q, args, err := sqlx.In(`
+        SELECT hash AS hash, subject AS subject, body AS body
+        FROM messages
+        WHERE hash IN (?)`, hashes)
+	if err != nil {
+		return "", nil, err
 	}
-	return out, nil
+	return q, args, nil
+}
+
+// orderEmbedCandidates restores stage one's newest-first order over the rows
+// stage two returns. The hash IN list is answered by the UNIQUE index on
+// messages.hash, which yields hash order, not recency order — so without this
+// a backfill would embed a batch oldest-hash-first and break the stable batch
+// boundary the iterator promises.
+//
+// A hash the fetch did not return is dropped, not zero-filled: the row was
+// deleted between the two stages (a mailbox removal, #207's cascade), and
+// handing the embedder an empty subject and body for a message that no longer
+// exists would write a vector no search can ever surface.
+func orderEmbedCandidates(hashes []string, rows []EmbedCandidate) []EmbedCandidate {
+	byHash := make(map[string]EmbedCandidate, len(rows))
+	for _, r := range rows {
+		byHash[r.Hash] = r
+	}
+	out := make([]EmbedCandidate, 0, len(hashes))
+	for _, h := range hashes {
+		if r, ok := byHash[h]; ok {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // AllEmbeddings returns every stored vector for `model`, decoded, for the
