@@ -124,8 +124,9 @@ Unread is **mutable display state**, not identity:
 - **Never part of the hash.** `messages.hash` (the stable content
   identity) is untouched by an unread flip; the hash is identity and
   unread is explicitly excluded from it.
-- **Exposed on reads.** The message-detail read exposes `unread` so the
-  TUI and MCP can render read state.
+- **Exposed on reads.** The store's message-detail read returns
+  `unread`, ready for the TUI and MCP to render read state; no surface
+  renders it yet.
 - **FTS trade-off, accepted.** The `messages_au` trigger fires on every
   `UPDATE`, so an unread flip rewrites the FTS row. That is correct and
   accepted: flag flips are rare relative to search reads.
@@ -257,10 +258,11 @@ fully local. With no network:
 ## Cache read surface: message-index browse
 
 Besides the ranked FTS keyword search, the cache serves a chronological,
-folder-filterable **browse** read that the TUI mail index (and later the
-MCP browse reads) use. These are read-only `store` methods on the
-`messages` table; the store owns them so the TUI and MCP read the same
-index and cannot drift (ADR-0017, one query path).
+folder-filterable **browse** read, intended for the TUI mail index (and
+later the MCP browse reads); no surface calls it yet. These are
+read-only `store` methods on the `messages` table; the store owns them
+so any surface that adopts them reads the same index and cannot drift
+(ADR-0017, one query path).
 
 - **`ListMessages(folder, limit, offset)`** — one page of the message
   index, newest first, optionally narrowed to a single folder. Returns
@@ -284,8 +286,8 @@ folder newest-first; use keyword search to find messages by content.
 The folder-filtered page is served by `idx_messages_folder_ts`
 (migration `20261026000001_add_messages_folder_ts`); browse-all sorts
 the whole table because no index leads with `ts` alone. Acceptable at
-cache scale, but the TUI's default (browse-all) view is the unindexed
-one.
+cache scale, but the browse-all path the TUI mail index will default to
+is the unindexed one.
 
 ## What carries forward from the old SPEC-0002
 

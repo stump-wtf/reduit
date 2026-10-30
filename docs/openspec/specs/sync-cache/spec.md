@@ -142,7 +142,8 @@ converge the existing row rather than duplicate it or re-identify it.
 
 - **WHEN** a caller reads a cached message's detail
 - **THEN** the system SHALL expose the persisted `unread` flag on the
-  returned row so the TUI and MCP surfaces can render read state
+  returned row, available for the TUI and MCP surfaces to render read
+  state (no surface renders it yet)
 
 ### Requirement: Contact Materialization
 
