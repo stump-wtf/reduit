@@ -116,6 +116,34 @@ never orphans or wipes it.
   attachment extracted text keyed by that hash intact — re-sync SHALL
   NOT delete or orphan derived rows
 
+### Requirement: Message Unread State Persistence
+
+Each cached message's read state MUST be persisted as a mutable `unread`
+flag on the message row, mapped from Proton during sync and upserted
+idempotently. The flag is display state, not identity: it SHALL NOT
+participate in the message's stable content hash, and flipping it SHALL
+converge the existing row rather than duplicate it or re-identify it.
+
+#### Scenario: Sync persists the unread flag
+
+- **WHEN** sync maps a Proton message whose unread state is set
+- **THEN** the system SHALL persist `unread = 1` on the message row and
+  upsert it by the message's stable hash, so a re-sync of the same
+  message converges to exactly one row
+
+#### Scenario: A flag flip does not change identity
+
+- **WHEN** a message's unread state changes and sync re-applies the row
+- **THEN** the system SHALL update the `unread` column on the existing
+  row keyed by its stable hash, SHALL NOT create a duplicate row, and
+  SHALL NOT change the message's stable content hash
+
+#### Scenario: Unread is exposed on the read side
+
+- **WHEN** a caller reads a cached message's detail
+- **THEN** the system SHALL expose the persisted `unread` flag on the
+  returned row so the TUI and MCP surfaces can render read state
+
 ### Requirement: Contact Materialization
 
 During sync, every distinct sender / recipient email address the pipeline

@@ -45,7 +45,7 @@ picks up macOS's `com.apple.quarantine` attribute — no Gatekeeper prompt.
 ### From source
 
 ```sh
-go install github.com/joestump/reduit/cmd/reduit@v0.1.0
+go install github.com/joestump/reduit/cmd/reduit@v0.2.0
 ```
 
 > This installs from the GitHub mirror using the module path in go.mod. For the canonical repository, see https://gitea.stump.rocks/stump.wtf/reduit.

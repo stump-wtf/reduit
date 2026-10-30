@@ -109,6 +109,31 @@ erDiagram
     }
 ```
 
+## Message unread state
+
+Each `messages` row carries an `unread` column (migration
+`20261026000002_add_message_unread`, `INTEGER NOT NULL DEFAULT 0`).
+Unread is **mutable display state**, not identity:
+
+- **Mapped by sync.** `sync.mapMessage` copies the Proton unread flag
+  onto the row, and `upsertMessage` writes it in both the `INSERT` and
+  the `ON CONFLICT … SET` path, so a flag flip converges the existing
+  row instead of duplicating it. Flag-only changes arrive as Proton
+  `EventUpdate`, so they flow through the ordinary tail path with no
+  event-layer changes.
+- **Never part of the hash.** `messages.hash` (the stable content
+  identity) is untouched by an unread flip; the hash is identity and
+  unread is explicitly excluded from it.
+- **Exposed on reads.** The message-detail read exposes `unread` so the
+  TUI and MCP can render read state.
+- **FTS trade-off, accepted.** The `messages_au` trigger fires on every
+  `UPDATE`, so an unread flip rewrites the FTS row. That is correct and
+  accepted: flag flips are rare relative to search reads.
+
+Operators upgrading the store apply this as an additive goose migration
+(`ALTER TABLE messages ADD COLUMN unread …`); no data is backfilled and
+pre-existing rows default to `0` (read).
+
 ## Contact materialization and link extraction
 
 Two derived surfaces are materialized **during** sync, inside the same
@@ -228,6 +253,39 @@ fully local. With no network:
 - `reduit sync` fails its network fetch cleanly, makes no cache or
   cursor changes, and reports the failure. A failed sync degrades to
   "stale cache," never to "corrupt cache."
+
+## Cache read surface: message-index browse
+
+Besides the ranked FTS keyword search, the cache serves a chronological,
+folder-filterable **browse** read that the TUI mail index (and later the
+MCP browse reads) use. These are read-only `store` methods on the
+`messages` table; the store owns them so the TUI and MCP read the same
+index and cannot drift (ADR-0017, one query path).
+
+- **`ListMessages(folder, limit, offset)`** — one page of the message
+  index, newest first, optionally narrowed to a single folder. Returns
+  `MessageSummary` rows: metadata only (hash, sender, subject, folder,
+  ts), **no body**. An index page stays light, and the pager loads a
+  body on demand via `GetMessage`. Ordering is `ts DESC, hash DESC`, so
+  a page is deterministic when messages share a timestamp. `folder ==
+  ""` is the browse-all case (no filter), not the unlabeled folder;
+  `limit <= 0` defaults to 200 and any limit is clamped to 1000.
+- **`CountMessages(folder)`** — the number of cached messages the index
+  would list for `folder` (`""` counts all), the denominator for a
+  "showing N of M" status line.
+- **`ListFolders()`** — every folder label present in the cache with its
+  message count, biggest first (ties broken by folder name), including
+  the `""` folder when any message carries it.
+
+**Browse vs. keyword search.** Browse is chronological and
+folder-filterable but not relevance-ranked; keyword search (FTS5, `bm25`)
+is relevance-ranked but not chronological. Use browse to page through a
+folder newest-first; use keyword search to find messages by content.
+The folder-filtered page is served by `idx_messages_folder_ts`
+(migration `20261026000001_add_messages_folder_ts`); browse-all sorts
+the whole table because no index leads with `ts` alone. Acceptable at
+cache scale, but the TUI's default (browse-all) view is the unindexed
+one.
 
 ## What carries forward from the old SPEC-0002
 

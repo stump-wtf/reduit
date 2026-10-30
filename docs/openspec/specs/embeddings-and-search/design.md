@@ -90,6 +90,40 @@ erDiagram
   back through the hash → attachment → message chain, so a hit cites the
   attachment.
 
+## Store vector API
+
+The `embeddings` table is accessed through a small typed store API
+(`internal/store/embeddings.go`) rather than raw SQL, so the embedding
+pipeline and the search path read and write vectors through one
+contract. The layout follows the other store tables: free functions over
+an `execer` plus `Store` (writer pool) and `Tx` wrappers; reads use the
+reader pool.
+
+- **`UpsertEmbedding(hash, model, vec)`** — writes one vector keyed by
+  `(hash, model)`. It encodes `vec` as little-endian `float32` and
+  derives `dim` from the vector, so the stored dimension can never
+  disagree with the bytes. Re-upserting converges on the one
+  `(hash, model)` row instead of duplicating; a second model writes a
+  second, coexisting row. `NaN` and `±Inf` are rejected (one non-finite
+  element would silently drop a message from every cosine result), as is
+  a blank `hash` or `model`.
+- **`MissingEmbeddings(model, limit)`** — the messages with no vector
+  for *that* model, ordered `ts DESC, hash DESC` (newest first, stable
+  batch boundaries), so a backfill makes fresh mail searchable before
+  old mail. `limit <= 0` applies a 500 default so no caller issues an
+  unbounded scan.
+- **`AllEmbeddings(model)`** — the decoded vectors for a model, for the
+  brute-force cosine pass.
+- **`CountEmbedded(model)`** — the row count for a model, for backfill
+  progress. (`Stats.Embedded` instead counts a message with *any*
+  model's vector — corpus coverage — so the two readings stay
+  deliberate and distinct.)
+
+The on-disk byte layout (little-endian `float32`, `dim` stored
+alongside) is documented at the `encodeVec` / `decodeVec` helpers as the
+store contract; `decodeVec` rejects a blob whose element count disagrees
+with `dim` rather than feeding a mismatched vector to the cosine pass.
+
 ## Embedding generation
 
 `reduit embed [--mailbox …] [--model …]` is the incremental, idempotent
