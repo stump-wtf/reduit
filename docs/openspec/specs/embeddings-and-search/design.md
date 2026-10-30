@@ -96,8 +96,8 @@ The `embeddings` table is accessed through a small typed store API
 (`internal/store/embeddings.go`) rather than raw SQL, so the embedding
 pipeline and the search path read and write vectors through one
 contract. The layout follows the other store tables: free functions over
-an `execer` plus `Store` (writer pool) and `Tx` wrappers; reads use the
-reader pool.
+an `execer`, wrapped by `Store` (writes through the single-connection
+`WriterDB()`) and `Tx`; reads go through the default `DB` pool.
 
 - **`UpsertEmbedding(hash, model, vec)`** — writes one vector keyed by
   `(hash, model)`. It encodes `vec` as little-endian `float32` and
