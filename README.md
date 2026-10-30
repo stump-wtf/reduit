@@ -49,6 +49,8 @@ go install github.com/joestump/reduit/cmd/reduit@v0.2.0
 ```
 
 > This installs from the GitHub mirror using the module path in go.mod. For the canonical repository, see https://gitea.stump.rocks/stump.wtf/reduit.
+>
+> The tag in this snippet is published by the release process after the docs land, so the pin can briefly point at an unpublished tag; if `go install` fails, use `@main`.
 
 ## What Reduit is
 
