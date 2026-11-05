@@ -45,6 +45,20 @@ func normalizeAddress(address string) string {
 //
 // An empty address is a no-op (returns "", nil) — some headers carry a display
 // name with no parseable address, and that should not fail the message.
+//
+// The write converges under concurrent callers. The public
+// Store.UpsertContactIdentifier runs on the single-connection writer pool but
+// outside a transaction, so two goroutines can interleave between the lookup
+// and the insert: both lookups miss, both mint a contact. The identifier insert
+// is therefore INSERT … ON CONFLICT(address) DO NOTHING, and a caller whose
+// insert changed no rows lost the race: it discards the contact it just minted
+// and returns the winner instead of failing on idx_contact_identifiers_address.
+// That keeps "a known address reuses its contact" true under races, and it
+// removes the orphaned contacts row the losing insert used to leave behind.
+//
+// The display-name backfill needs no such treatment: it is an idempotent UPDATE
+// that only fires while display_name is still empty, so racing callers either
+// write the same name or find the column filled and change nothing.
 func upsertContactIdentifier(ctx context.Context, e execer, address, displayName string) (string, error) {
 	addr := normalizeAddress(address)
 	if addr == "" {
@@ -52,18 +66,17 @@ func upsertContactIdentifier(ctx context.Context, e execer, address, displayName
 	}
 	name := strings.TrimSpace(displayName)
 
-	var contactID string
-	err := e.GetContext(ctx, &contactID,
-		`SELECT contact_id FROM contact_identifiers WHERE address = ?`, addr)
+	const insertIdentifier = `
+        INSERT INTO contact_identifiers (contact_id, address)
+        VALUES (?, ?)
+        ON CONFLICT(address) DO NOTHING`
+
+	contactID, err := lookupContactIdentifier(ctx, e, addr)
 	switch {
 	case err == nil:
 		// Known address: reuse its contact. Backfill the name only if empty.
-		if name != "" {
-			if _, err := e.ExecContext(ctx,
-				`UPDATE contacts SET display_name = ? WHERE id = ? AND display_name = ''`,
-				name, contactID); err != nil {
-				return "", fmt.Errorf("store: backfill contact name: %w", err)
-			}
+		if err := backfillContactName(ctx, e, contactID, name); err != nil {
+			return "", err
 		}
 		return contactID, nil
 	case errors.Is(err, sql.ErrNoRows):
@@ -76,14 +89,68 @@ func upsertContactIdentifier(ctx context.Context, e execer, address, displayName
 			`INSERT INTO contacts (id, display_name) VALUES (?, ?)`, id, name); err != nil {
 			return "", fmt.Errorf("store: insert contact: %w", err)
 		}
-		if _, err := e.ExecContext(ctx,
-			`INSERT INTO contact_identifiers (contact_id, address) VALUES (?, ?)`, id, addr); err != nil {
+		res, err := e.ExecContext(ctx, insertIdentifier, id, addr)
+		if err != nil {
 			return "", fmt.Errorf("store: insert contact identifier: %w", err)
 		}
-		return id, nil
+		won, err := rowsChanged(res)
+		if err != nil {
+			return "", fmt.Errorf("store: insert contact identifier: %w", err)
+		}
+		if won {
+			return id, nil
+		}
+		// Someone linked the address between our lookup and our insert. Reuse
+		// their contact and drop the one we minted, which nothing references.
+		winner, err := lookupContactIdentifier(ctx, e, addr)
+		if err != nil {
+			return "", fmt.Errorf("store: lookup raced contact identifier: %w", err)
+		}
+		if _, err := e.ExecContext(ctx, `DELETE FROM contacts WHERE id = ?`, id); err != nil {
+			return "", fmt.Errorf("store: delete losing contact: %w", err)
+		}
+		if err := backfillContactName(ctx, e, winner, name); err != nil {
+			return "", err
+		}
+		return winner, nil
 	default:
 		return "", fmt.Errorf("store: lookup contact identifier: %w", err)
 	}
+}
+
+// lookupContactIdentifier returns the contact id address is linked to, or
+// sql.ErrNoRows when the address is unknown.
+func lookupContactIdentifier(ctx context.Context, e execer, address string) (string, error) {
+	var contactID string
+	if err := e.GetContext(ctx, &contactID,
+		`SELECT contact_id FROM contact_identifiers WHERE address = ?`, address); err != nil {
+		return "", err
+	}
+	return contactID, nil
+}
+
+// backfillContactName gives contactID its display name only while that column
+// is still empty, so a name already recorded is never overwritten. It is a
+// no-op when there is no name to record.
+func backfillContactName(ctx context.Context, e execer, contactID, displayName string) error {
+	if displayName == "" {
+		return nil
+	}
+	if _, err := e.ExecContext(ctx,
+		`UPDATE contacts SET display_name = ? WHERE id = ? AND display_name = ''`,
+		displayName, contactID); err != nil {
+		return fmt.Errorf("store: backfill contact name: %w", err)
+	}
+	return nil
+}
+
+// rowsChanged reports whether an execer result wrote at least one row.
+func rowsChanged(res sql.Result) (bool, error) {
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return affected > 0, nil
 }
 
 // UpsertContactIdentifier materializes a contact for address on the writer pool
